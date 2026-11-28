@@ -10,8 +10,6 @@ import (
 )
 
 func main() {
-	fmt.Println("Hello Epic Seven DB!")
-
 	database.ConnectDB()
 
 	router := gin.Default()
@@ -24,9 +22,10 @@ func main() {
 	router.GET("/get-zodiacs", database.GetZodiacs)
 	router.GET("/get-roles", database.GetRoles)
 	router.GET("/get-heroes", database.GetHeroes)
+	router.GET("/get-max-base-stats", database.GetMaxBaseStats)
 	router.GET("/get-heroes/:id", database.GetHeroDetail)
 
-	router.Run("localhost:8000")
+	router.Run(":8000")
 
 	defer func() {
 		if err := database.Db.Close(); err != nil {

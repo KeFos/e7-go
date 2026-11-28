@@ -3,8 +3,7 @@ package database
 import (
 	"database/sql"
 	"epic7/models"
-	"fmt"
-	"log"
+	"strconv"
 	"net/http"
 	"strings"
 
@@ -13,36 +12,45 @@ import (
 )
 
 func GetHeroes(c *gin.Context) {
-	var rowResult = &models.Hero{}
-	var results []models.Hero 
-	var query strings.Builder
-	var param string
-
-	query.WriteString("SELECT * FROM heroes")
-
-	queryParams := c.Request.URL.Query()
-
-	count := 0
-	for key, value := range queryParams {
-		if count == 0 {
-			query.WriteString(" WHERE ")
-		}
-
-		param = key + " = '" + value[0] + "'"
-		query.WriteString(param)
-
-		if count != len(queryParams) - 1 {
-			query.WriteString(" AND ")
-		}
-		count++
+	filterMap := map[string]string{
+		"name": "name",
+		"zodiac": "zodiac",
+		"role": "role",
+		"element": "element",
+		"base_grade": "base_grade",
 	}
 
-	query.WriteString(" ORDER BY name ASC")
-	rows, err := Db.Query(query.String())
+	var rowResult  = &models.Hero{}
+	var results []models.Hero
+
+	var conditions []string
+	var args []any
+
+	param := 1
+	for key, col := range filterMap{
+		values := c.QueryArray(key)
+		for _, v := range values {
+			conditions = append(conditions, col + " = $" + strconv.Itoa(param))
+			args = append(args, v)
+			param += 1
+		}
+	}
+
+	query := "SELECT * FROM heroes"
+	if len(conditions) > 0 {
+		query += " WHERE " + strings.Join(conditions, " AND ")
+	}
+
+	query += " ORDER BY name ASC"
+	rows, err := Db.Query(query, args...)
 
 	if err != nil {
-		log.Fatal(err)
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Failed to fetch heroes",
+		})
+		return
 	}
+	defer rows.Close()
 
 	for rows.Next() {
 		if err := rows.Scan(
@@ -69,7 +77,10 @@ func GetHeroes(c *gin.Context) {
 	}
 
 	if err = rows.Err(); err != nil {
-		log.Fatal(err)
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Failed to iterate rows",
+		})
+		return
 	}
 
 	c.JSON(http.StatusOK, results)
@@ -77,17 +88,21 @@ func GetHeroes(c *gin.Context) {
 
 func GetHeroDetail(c *gin.Context) {
 	var heroResult = &models.Hero{}
-	var query strings.Builder
 	var rows *sql.Rows
 	var err error
+	var query string
 
-	query.WriteString("SELECT * FROM heroes WHERE id = '" + c.Param("id") + "'")
+	query = "SELECT * FROM heroes WHERE id = $1"
 
-	rows, err = Db.Query(query.String())
+	rows, err = Db.Query(query, c.Param("id"))
 
 	if err != nil {
-		log.Fatal(err)
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Failed to fetch hero",
+		})
+		return
 	}
+	defer rows.Close()
 
 	for rows.Next() {
 		if err := rows.Scan(
@@ -112,22 +127,27 @@ func GetHeroDetail(c *gin.Context) {
 	}
 
 	if err = rows.Err(); err != nil {
-		log.Fatal(err)
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Failed to iterate hero row",
+		})
+		return
 	}
 
 	// GET HERO SKILLS
-
-	query.Reset()
-	query.WriteString("SELECT * FROM skills WHERE hero_id = '" + heroResult.Id + "'")
+	query = "SELECT * FROM skills WHERE hero_id = $1"
 
 	var skillsResult = &models.Skill{}
 	var skills []models.Skill
 
-	rows, err = Db.Query(query.String())
+	rows, err = Db.Query(query, heroResult.Id)
 
 	if err != nil {
-		log.Fatal(err)
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Failed to fetch skills",
+		})
+		return
 	}
+	defer rows.Close()
 
 	for rows.Next() {
 		if err := rows.Scan(
@@ -153,22 +173,27 @@ func GetHeroDetail(c *gin.Context) {
 		skills = append(skills, *skillsResult)
 	}
 
-	// GET HERO BASE STAT
+	if err = rows.Err(); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Failed to iterate skill rows",
+		})
+		return
+	}
 
+	// GET HERO BASE STAT
 	var baseStatResult = &models.HeroBaseStat{}
 
-	query.Reset()
-	fmt.Fprintf(
-		&query,
-		`SELECT * FROM hero_base_stats WHERE id = %d`,
-		heroResult.BaseStatId,
-	)
+	query = "SELECT * FROM hero_base_stats WHERE id = $1"
 
-	rows, err = Db.Query(query.String())
+	rows, err = Db.Query(query, heroResult.BaseStatId)
 
 	if err != nil {
-		log.Fatal(err)
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Failed to fetch hero base stat",
+		})
+		return
 	}
+	defer rows.Close()
 
 	if rows.Next() {
 		if err := rows.Scan(
@@ -190,7 +215,10 @@ func GetHeroDetail(c *gin.Context) {
 	}
 
 	if err = rows.Err(); err != nil {
-		log.Fatal(err)
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Failed to iterate hero base stat row",
+		})
+		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{

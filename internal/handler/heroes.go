@@ -1,8 +1,8 @@
-package database
+package handler
 
 import (
 	"database/sql"
-	"epic7/models"
+	"epic7/internal/models"
 	"strconv"
 	"net/http"
 	"strings"
@@ -11,7 +11,7 @@ import (
 	"github.com/lib/pq"
 )
 
-func GetHeroes(c *gin.Context) {
+func (h *Handler) GetHeroes(c *gin.Context) {
 	filterMap := map[string]string{
 		"name": "name",
 		"zodiac": "zodiac",
@@ -42,7 +42,7 @@ func GetHeroes(c *gin.Context) {
 	}
 
 	query += " ORDER BY name ASC"
-	rows, err := Db.Query(query, args...)
+	rows, err := h.Db.Query(query, args...)
 
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
@@ -86,7 +86,7 @@ func GetHeroes(c *gin.Context) {
 	c.JSON(http.StatusOK, results)
 }
 
-func GetHeroDetail(c *gin.Context) {
+func (h *Handler) GetHeroDetail(c *gin.Context) {
 	var heroResult = &models.Hero{}
 	var rows *sql.Rows
 	var err error
@@ -94,7 +94,7 @@ func GetHeroDetail(c *gin.Context) {
 
 	query = "SELECT * FROM heroes WHERE id = $1"
 
-	rows, err = Db.Query(query, c.Param("id"))
+	rows, err = h.Db.Query(query, c.Param("id"))
 
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
@@ -139,7 +139,7 @@ func GetHeroDetail(c *gin.Context) {
 	var skillsResult = &models.Skill{}
 	var skills []models.Skill
 
-	rows, err = Db.Query(query, heroResult.Id)
+	rows, err = h.Db.Query(query, heroResult.Id)
 
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
@@ -185,7 +185,7 @@ func GetHeroDetail(c *gin.Context) {
 
 	query = "SELECT * FROM hero_base_stats WHERE id = $1"
 
-	rows, err = Db.Query(query, heroResult.BaseStatId)
+	rows, err = h.Db.Query(query, heroResult.BaseStatId)
 
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{

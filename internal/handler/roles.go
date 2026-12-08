@@ -1,24 +1,24 @@
-package database
+package handler
 
 import (
-	"epic7/models"
+	"epic7/internal/models"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 )
 
-func GetZodiacs(c *gin.Context) {
-	var row_result = &models.Zodiac{}
+func (h *Handler) GetRoles(c *gin.Context) {
+	var row_result = &models.Role{}
 
-	results := []models.Zodiac{}
+	results := []models.Role{}
 
-	query := `SELECT * FROM zodiacs`
+	query := `SELECT * FROM roles`
 
-	rows, err := Db.Query(query)
+	rows, err := h.Db.Query(query)
 
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
-			"error": "Failed to fetch zodiacs",
+			"error": "Failed to fetch roles",
 		})
 		return
 	}

@@ -1,13 +1,13 @@
-package database
+package handler
 
 import (
-	"epic7/models"
+	"epic7/internal/models"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 )
 
-func GetMaxBaseStats(c *gin.Context) {
+func (h *Handler) GetMaxBaseStats(c *gin.Context) {
 	var rowResult = &models.HeroBaseStat{}
 
 	query := `
@@ -24,7 +24,7 @@ func GetMaxBaseStats(c *gin.Context) {
 		FROM hero_base_stats
 	`
 
-	rows, err := Db.Query(query)
+	rows, err := h.Db.Query(query)
 
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{

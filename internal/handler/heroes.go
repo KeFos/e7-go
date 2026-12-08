@@ -3,8 +3,9 @@ package handler
 import (
 	"database/sql"
 	"epic7/internal/models"
-	"strconv"
+	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -94,18 +95,7 @@ func (h *Handler) GetHeroDetail(c *gin.Context) {
 
 	query = "SELECT * FROM heroes WHERE id = $1"
 
-	rows, err = h.Db.Query(query, c.Param("id"))
-
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"error": "Failed to fetch hero",
-		})
-		return
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		if err := rows.Scan(
+	err = h.Db.QueryRow(query, c.Param("id")).Scan(
 			&heroResult.Id,
 			&heroResult.BaseStatId,
 			&heroResult.Name,
@@ -121,14 +111,18 @@ func (h *Handler) GetHeroDetail(c *gin.Context) {
 			pq.Array(&heroResult.ConcentrationValue),
 			&heroResult.CreatedAt,
 			&heroResult.UpdatedAt,
-		); err != nil {
-			panic(err)
-		}
+		)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		c.JSON(http.StatusNotFound, gin.H{
+			"error": "Hero not found!",
+		})
+		return
 	}
 
-	if err = rows.Err(); err != nil {
+	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
-			"error": "Failed to iterate hero row",
+			"error": "Failed to fetch hero",
 		})
 		return
 	}
@@ -185,18 +179,7 @@ func (h *Handler) GetHeroDetail(c *gin.Context) {
 
 	query = "SELECT * FROM hero_base_stats WHERE id = $1"
 
-	rows, err = h.Db.Query(query, heroResult.BaseStatId)
-
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"error": "Failed to fetch hero base stat",
-		})
-		return
-	}
-	defer rows.Close()
-
-	if rows.Next() {
-		if err := rows.Scan(
+	err = h.Db.QueryRow(query, heroResult.BaseStatId).Scan(
 			&baseStatResult.Id,
 			&baseStatResult.Attack,
 			&baseStatResult.Health,
@@ -209,14 +192,18 @@ func (h *Handler) GetHeroDetail(c *gin.Context) {
 			&baseStatResult.DualAttack,
 			&baseStatResult.CreatedAt,
 			&baseStatResult.UpdatedAt,
-		); err != nil {
-			panic(err)
-		}
+		)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		c.JSON(http.StatusNotFound, gin.H{
+			"error": heroResult.Name + " base stat not found!",
+		})
+		return
 	}
 
-	if err = rows.Err(); err != nil {
+	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
-			"error": "Failed to iterate hero base stat row",
+			"error": "Failed to fetch hero base stat",
 		})
 		return
 	}
